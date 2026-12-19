@@ -10,7 +10,7 @@ full step-by-step article.
 
 | Project | Article | Stack |
 |---|---|---|
-| _Coming soon_ | | |
+| [ionic-supabase-auth](./ionic-supabase-auth) | [Ionic Supabase Auth: Email and Google Sign-In](https://thewwwmagazine.com/ionic-supabase-auth/) | Ionic 9, Angular 22, Capacitor 9, Supabase |
 
 ## How to run an example
 

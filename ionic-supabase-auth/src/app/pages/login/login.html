@@ -1,0 +1,71 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>Welcome</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <div class="card">
+    <ion-segment [(ngModel)]="mode" (ionChange)="error.set(''); message.set('')">
+      <ion-segment-button value="signin">
+        <ion-label>Sign in</ion-label>
+      </ion-segment-button>
+      <ion-segment-button value="signup">
+        <ion-label>Create account</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+
+    <form (ngSubmit)="submit()">
+      <ion-input
+        name="email"
+        type="email"
+        label="Email"
+        labelPlacement="floating"
+        fill="outline"
+        autocomplete="email"
+        inputmode="email"
+        [(ngModel)]="email"
+      />
+
+      <ion-input
+        name="password"
+        type="password"
+        label="Password"
+        labelPlacement="floating"
+        fill="outline"
+        [autocomplete]="mode === 'signup' ? 'new-password' : 'current-password'"
+        [(ngModel)]="password"
+      >
+        <ion-input-password-toggle slot="end" />
+      </ion-input>
+
+      @if (error()) {
+        <ion-text color="danger"><p class="note">{{ error() }}</p></ion-text>
+      }
+      @if (message()) {
+        <ion-text color="success"><p class="note">{{ message() }}</p></ion-text>
+      }
+
+      <ion-button expand="block" type="submit" [disabled]="busy()">
+        @if (busy()) {
+          <ion-spinner name="crescent" />
+        } @else {
+          {{ mode === 'signin' ? 'Sign in' : 'Create account' }}
+        }
+      </ion-button>
+    </form>
+
+    <div class="divider"><span>or</span></div>
+
+    <ion-button expand="block" fill="outline" (click)="google()">
+      <ion-icon slot="start" name="logo-google" />
+      Continue with Google
+    </ion-button>
+
+    <ion-note class="footnote">
+      Source code:
+      <a href="https://github.com/the-www-magazine/examples/tree/main/ionic-supabase-auth"
+        target="_blank" rel="noopener">GitHub</a>
+    </ion-note>
+  </div>
+</ion-content>
