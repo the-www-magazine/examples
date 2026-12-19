@@ -15,7 +15,7 @@ full step-by-step article.
 ## How to run an example
 
 ```bash
-git clone https://github.com/thewwwmagazine/examples.git
+git clone https://github.com/the-www-magazine/examples.git
 cd examples/<project-folder>
 npm install
 npm start
