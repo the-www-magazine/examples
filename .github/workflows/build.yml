@@ -1,0 +1,39 @@
+name: Build examples
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.list.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          projects=$(find . -mindepth 2 -maxdepth 2 -name package.json \
+            -not -path "./node_modules/*" -not -path "./_template/*" \
+            -exec dirname {} \; | sed 's|^\./||' | jq -R . | jq -sc .)
+          echo "projects=${projects:-[]}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: find
+    if: needs.find.outputs.projects != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.find.outputs.projects) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - run: npm run build --if-present

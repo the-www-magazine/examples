@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Builds
+dist/
+www/
+build/
+.angular/
+.next/
+out/
+
+# Capacitor native builds
+android/app/build/
+ios/App/Pods/
+ios/App/build/
+
+# Environment and secrets
+.env
+.env.local
+*.keystore
+google-services.json
+GoogleService-Info.plist
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/
+*.log
