@@ -12,6 +12,7 @@ full step-by-step article.
 |---|---|---|
 | [ionic-supabase-auth](./ionic-supabase-auth) | [Ionic Supabase Auth: Email and Google Sign-In](https://thewwwmagazine.com/ionic-supabase-auth/) | Ionic 9, Angular 22, Capacitor 9, Supabase |
 | [ionic-local-first](./ionic-local-first) | [Local-First Ionic App with Offline Sync](https://thewwwmagazine.com/ionic-local-first-offline-sync/) | Ionic 9, Angular 22, Capacitor 9, Dexie, Supabase |
+| [embeddinggemma-code-search](./embeddinggemma-code-search) | [EmbeddingGemma 2 Tutorial: Local Code Search in Python](https://thewwwmagazine.com/embeddinggemma-2-code-search/) | Python, sentence-transformers, EmbeddingGemma 2 |
 
 ## How to run an example
 

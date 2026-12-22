@@ -42,9 +42,12 @@ npx http-server dist/ionic-local-first/browser -p 8080
 
 ## Android and iOS
 
+Use Node.js 24.15 or later in the 24.x line for the native builds (Capacitor 9 requires Node 24; Angular 22 supports ^24.15.0). Node 22 still works for the web build.
+
 ```bash
-npx cap add android   # or: npx cap add ios
-npm run android       # or: npm run ios
+npm install @capacitor/android@^9.2.0   # on a Mac, for iOS: npm install @capacitor/ios@^9.2.0
+npx cap add android                      # or: npx cap add ios
+npm run android                          # or: npm run ios
 ```
 
 No extra native setup is needed. IndexedDB and the Supabase session are stored inside the app's WebView.

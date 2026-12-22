@@ -14,7 +14,7 @@ A complete sign-in flow for an Ionic Angular app, backed by Supabase Auth:
 
 ## Tested with
 
-- Node.js 22
+- Node.js 22 for the web build. For Android and iOS, use Node.js 24.15 or later in the 24.x line (Capacitor 9 requires Node 24; Angular 22 supports ^24.15.0)
 - Ionic 9.1 / Angular 22.3 / Capacitor 9.2
 - @supabase/supabase-js 2.120
 - Last tested: 2026-12-19 (web build, plus a simulated sign-in in Chromium)
@@ -60,8 +60,14 @@ Add your live site's `/auth/callback` URL too when you deploy.
 
 ## 4. Run it on Android and iOS
 
+Install Capacitor's native platform packages first, then add the projects. iOS needs a Mac with Xcode.
+
 ```bash
+npm install @capacitor/android@^9.2.0
 npx cap add android
+
+# on a Mac
+npm install @capacitor/ios@^9.2.0
 npx cap add ios
 ```
 
