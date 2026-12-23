@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,6 +25,7 @@ CHUNK_LINES = 60      # lines per chunk
 OVERLAP = 15          # lines shared between neighbouring chunks
 MAX_FILE_BYTES = 200_000
 INDEX_DIR = ".codesearch"
+SKIP_FILES = {"secrets.json", "credentials.json", "service-account.json"}
 
 CODE_EXTENSIONS = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte",
@@ -38,9 +40,12 @@ SKIP_DIRS = {
 
 
 def load_model():
-    """Load EmbeddingGemma 2. Uses bfloat16 on GPUs that support it, else float32.
+    """Load EmbeddingGemma 2 for text only.
 
-    The model card warns that float16 gives broken embeddings, so we never use it.
+    Skipping the vision and audio encoders loads the ~270M text model instead of
+    the full ~740M multimodal one, as the model card describes. Uses bfloat16 on
+    GPUs that support it, else float32: the model card warns that float16 gives
+    broken embeddings, so we never use it.
     """
     import torch
     from sentence_transformers import SentenceTransformer
@@ -49,15 +54,36 @@ def load_model():
         dtype = torch.bfloat16
     else:
         dtype = torch.float32
-    return SentenceTransformer(MODEL_ID, model_kwargs={"torch_dtype": dtype})
+    return SentenceTransformer(
+        MODEL_ID,
+        model_kwargs={"torch_dtype": dtype},
+        config_kwargs={"vision_config": None, "audio_config": None},
+    )
+
+
+def git_files(root: Path):
+    """Files git would track here (respects .gitignore), or None if not a git repo."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            capture_output=True, check=True,
+        ).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return {p for p in out.split("\0") if p}
 
 
 def iter_code_files(root: Path):
+    allowed = git_files(root)  # None outside a git repo: fall back to SKIP_DIRS only
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
         for name in sorted(filenames):
             path = Path(dirpath) / name
-            if path.suffix.lower() not in CODE_EXTENSIONS:
+            if path.is_symlink() or path.suffix.lower() not in CODE_EXTENSIONS:
+                continue
+            if name.startswith(".env") or name in SKIP_FILES:
+                continue
+            if allowed is not None and path.relative_to(root).as_posix() not in allowed:
                 continue
             try:
                 if path.stat().st_size > MAX_FILE_BYTES:
@@ -121,6 +147,9 @@ def build_index(root: Path, model) -> int:
     vectors = embed(model, texts)
     out = root / INDEX_DIR
     out.mkdir(exist_ok=True)
+    # The index contains copies of your source code. This file keeps the whole
+    # folder out of git, so it is never committed or pushed by accident.
+    (out / ".gitignore").write_text("*\n", encoding="utf-8")
     np.save(out / "vectors.npy", vectors)
     (out / "chunks.json").write_text(
         json.dumps({"model": MODEL_ID, "dims": DIMS, "chunks": chunks}), encoding="utf-8"

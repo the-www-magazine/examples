@@ -61,7 +61,18 @@ Edit the constants at the top of `codesearch.py`:
 
 Set `CODESEARCH_MODEL` to use a different model ID or a local path.
 
+## What gets indexed (and what doesn't)
+
+- Inside a git repo, only files git would track are indexed, so anything in `.gitignore` is skipped.
+- Symlinks, `.env*` files and common secret files (`secrets.json`, `credentials.json`, `service-account.json`) are skipped.
+- The index in `.codesearch/` contains **copies of your source code**. It writes its own `.gitignore`,
+  so git ignores it automatically. Don't upload or share that folder.
+- Check what you index on private or client projects. Add other sensitive file names to `SKIP_FILES`.
+
 ## Notes
+
+- The model loads **text-only** (`config_kwargs={"vision_config": None, "audio_config": None}`),
+  which the model card lists as the ~270M text model instead of the full ~740M multimodal one.
 
 - Do not run the model in float16. The model card warns it returns broken embeddings.
   The script uses bfloat16 on GPUs that support it and float32 everywhere else.
