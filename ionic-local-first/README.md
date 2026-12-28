@@ -58,8 +58,8 @@ No extra native setup is needed. IndexedDB and the Supabase session are stored i
 |---|---|
 | Write | The app writes to IndexedDB with `dirty: 1` and a device timestamp. |
 | Push | Dirty rows go to `push_tasks` in batches of 200. The server keeps whichever version has the newer `updated_at`. |
-| Mark clean | A row is marked clean only if it wasn't edited again during the push. |
-| Pull | The app fetches rows with a newer `server_updated_at` than its last pull, with a 5-second overlap. |
+| Reconcile | `push_tasks` returns the row the server holds for every ID sent. The app adopts that version and marks the row clean, so an edit the server rejected doesn't linger on the device. A row edited again during the push stays dirty. |
+| Pull | The app fetches rows after its last cursor (`server_updated_at` plus `id`, so rows sharing a timestamp aren't skipped), re-reading a 5-second window. |
 | Merge | A newer local edit that hasn't been pushed yet is kept. Otherwise the server version replaces the local copy. |
 
 Sync runs at start-up, shortly after each edit, when the network comes back, when the app returns to the foreground, and every 30 seconds.
@@ -68,6 +68,7 @@ Sync runs at start-up, shortly after each edit, when the network comes back, whe
 
 - **Last write wins uses device clocks.** If a device clock is badly wrong, its edits can win or lose unfairly. For collaborative editing, use a CRDT library instead.
 - **Anonymous users are tied to one device.** If the app's storage is cleared, that anonymous account and its link to the data are lost. For real apps, let users sign in (see [ionic-supabase-auth](../ionic-supabase-auth)), and Supabase can link an anonymous user to a permanent account.
+- **The 5-second pull overlap isn't a guarantee.** Postgres `now()` records when a transaction started, not when it committed, so a transaction that runs longer than the window can be missed until that row changes again. For lossless sync, use a dedicated sync engine.
 - **Whole-row conflicts.** Two offline edits to different fields of the same task still resolve as one winner.
 - **Anonymous sign-ins can be abused** to create lots of users. Supabase recommends turning on CAPTCHA or rate limits for them before you go to production.
 - **Browsers can evict IndexedDB** when storage is very low. Calling `navigator.storage.persist()` asks the browser to keep it.
