@@ -116,7 +116,7 @@ If you change `appId` in `capacitor.config.ts`, change the scheme in `environmen
 | File | What it does |
 |---|---|
 | `src/app/core/supabase.ts` | Creates the Supabase client with PKCE and Capacitor Preferences storage |
-| `src/app/core/auth.ts` | Session signals, sign-up, sign-in, Google OAuth, deep-link handling, sign-out |
+| `src/app/core/auth.ts` | Session signals, sign-up, sign-in, Google OAuth, deep-link handling (including `App.getLaunchUrl()` for cold starts), sign-out |
 | `src/app/core/auth.guard.ts` | `authGuard` for private pages, `guestGuard` for the login page |
 | `src/app/pages/login/` | Email/password form and the Google button |
 | `src/app/pages/home/` | Shows the signed-in user and a sign-out button |
@@ -134,6 +134,7 @@ If you change `appId` in `capacitor.config.ts`, change the scheme in `environmen
 
 - Capacitor Preferences isn't encrypted. For banking-grade apps, store the session in the iOS Keychain / Android Keystore with a secure storage plugin instead.
 - Turn on Row Level Security for every table, and write policies with `auth.uid()`.
+- Before you submit to the App Store, check Apple's [guideline 4.8](https://developer.apple.com/app-store/review/guidelines/#login-services). An app that uses Google Sign-In for the main account must also offer an equivalent privacy-focused login. Most apps meet it with Sign in with Apple, which Supabase supports.
 
 ## Licence
 

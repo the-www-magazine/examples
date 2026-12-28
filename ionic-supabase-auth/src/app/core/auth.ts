@@ -93,18 +93,34 @@ export class AuthService {
   /** Android and iOS: Supabase redirects to our URL scheme after Google sign-in. */
   private listenForDeepLinks(): void {
     App.addListener('appUrlOpen', ({ url }: URLOpenListenerEvent) => {
-      if (!url.startsWith(environment.nativeRedirectUrl)) return;
+      void this.handleRedirect(url);
+    });
 
-      this.zone.run(async () => {
-        await Browser.close().catch(() => undefined); // iOS closes it for us
-        try {
-          await this.completeSignIn(url);
-          await this.router.navigateByUrl('/home', { replaceUrl: true });
-        } catch (err) {
-          console.error('Google sign-in failed', err);
-          await this.router.navigateByUrl('/login', { replaceUrl: true });
-        }
-      });
+    // If the OS closed the app while the browser was open, the redirect
+    // starts it again. Read the launch URL too, so that link isn't missed.
+    App.getLaunchUrl()
+      .then((launch) => {
+        if (launch?.url) void this.handleRedirect(launch.url);
+      })
+      .catch(() => undefined);
+  }
+
+  private handledRedirect: string | null = null;
+
+  private async handleRedirect(url: string): Promise<void> {
+    if (!url.startsWith(environment.nativeRedirectUrl)) return;
+    if (url === this.handledRedirect) return; // Each code works only once.
+    this.handledRedirect = url;
+
+    await this.zone.run(async () => {
+      await Browser.close().catch(() => undefined); // iOS closes it for us
+      try {
+        await this.completeSignIn(url);
+        await this.router.navigateByUrl('/home', { replaceUrl: true });
+      } catch (err) {
+        console.error('Google sign-in failed', err);
+        await this.router.navigateByUrl('/login', { replaceUrl: true });
+      }
     });
   }
 

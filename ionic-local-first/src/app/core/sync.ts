@@ -18,6 +18,13 @@ interface RemoteTask {
   server_updated_at: string;
 }
 
+/** The last row a pull applied: its server timestamp and its id. */
+interface PullCursor {
+  ts: string;
+  id: string;
+}
+
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 const PAGE_SIZE = 500;
 const PUSH_BATCH = 200;
 /** Re-read this much history on each pull, in case a slow write landed late. */
@@ -124,7 +131,7 @@ export class SyncService {
       const batch = await db.tasks.where('dirty').equals(1).limit(PUSH_BATCH).toArray();
       if (batch.length === 0) return;
 
-      const { error } = await supabase.rpc('push_tasks', {
+      const { data, error } = await supabase.rpc('push_tasks', {
         rows: batch.map((t) => ({
           id: t.id,
           title: t.title,
@@ -135,13 +142,20 @@ export class SyncService {
       });
       if (error) throw error;
 
-      // Mark rows clean, unless the user edited them again during the push.
+      // The server returns what it now holds for every row we sent. If our
+      // edit lost to a newer or equal one, that's the winner, not our copy.
+      const serverRows = new Map(((data ?? []) as RemoteTask[]).map((r) => [r.id, r]));
+
       await db.transaction('rw', db.tasks, async () => {
         for (const sent of batch) {
           const current = await db.tasks.get(sent.id);
-          if (current && current.updatedAt === sent.updatedAt) {
-            await db.tasks.update(sent.id, { dirty: 0 });
-          }
+          // Edited again during the push: keep it dirty for the next push.
+          if (!current || current.updatedAt !== sent.updatedAt) continue;
+          const server = serverRows.get(sent.id);
+          // No confirmation from the server: keep it dirty and retry.
+          if (!server) continue;
+          // Adopt the server's version and mark the row clean.
+          await this.applyRemote(server);
         }
       });
 
@@ -150,8 +164,14 @@ export class SyncService {
   }
 
   private async pull(): Promise<void> {
-    const cursor = (await getMeta('pullCursor')) ?? '1970-01-01T00:00:00.000Z';
-    let since = new Date(Date.parse(cursor) - PULL_OVERLAP_MS).toISOString();
+    const saved = await getMeta('pullCursor');
+    let cursor: PullCursor = saved?.startsWith('{')
+      ? JSON.parse(saved)
+      : { ts: saved ?? '1970-01-01T00:00:00Z', id: NIL_UUID };
+
+    // The first page re-reads a short window before the cursor, in case a
+    // slow transaction became visible after our last pull.
+    const overlapStart = new Date(Date.parse(cursor.ts) - PULL_OVERLAP_MS).toISOString();
     let firstPage = true;
 
     for (;;) {
@@ -159,10 +179,14 @@ export class SyncService {
         .from('tasks')
         .select('id,title,done,deleted,updated_at,server_updated_at')
         .order('server_updated_at', { ascending: true })
+        .order('id', { ascending: true })
         .limit(PAGE_SIZE);
       query = firstPage
-        ? query.gte('server_updated_at', since)
-        : query.gt('server_updated_at', since);
+        ? query.gte('server_updated_at', overlapStart)
+        : query.or(
+            `server_updated_at.gt."${cursor.ts}",` +
+              `and(server_updated_at.eq."${cursor.ts}",id.gt.${cursor.id})`,
+          );
 
       const { data, error } = await query;
       if (error) throw error;
@@ -175,8 +199,11 @@ export class SyncService {
         }
       });
 
-      since = rows[rows.length - 1].server_updated_at;
-      await setMeta('pullCursor', new Date(since).toISOString());
+      // Keep the server's timestamp string as it is. It has microseconds,
+      // and converting it to a JavaScript Date would round them away.
+      const last = rows[rows.length - 1];
+      cursor = { ts: last.server_updated_at, id: last.id };
+      await setMeta('pullCursor', JSON.stringify(cursor));
       firstPage = false;
       if (rows.length < PAGE_SIZE) return;
     }

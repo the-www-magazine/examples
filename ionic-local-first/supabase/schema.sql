@@ -15,7 +15,7 @@ create table if not exists public.tasks (
 );
 
 create index if not exists tasks_user_server_updated_idx
-  on public.tasks (user_id, server_updated_at);
+  on public.tasks (user_id, server_updated_at, id);
 
 alter table public.tasks enable row level security;
 
@@ -45,8 +45,11 @@ create trigger tasks_touch
 -- Devices send their pending changes here as a JSON array.
 -- A change is applied only if it is newer than what the server has,
 -- so an old offline edit can't overwrite a newer one.
-create or replace function public.push_tasks(rows jsonb)
-returns void
+-- It returns what the server holds for every row sent, accepted or not,
+-- so a device whose edit lost can adopt the winning version.
+drop function if exists public.push_tasks(jsonb);
+create function public.push_tasks(rows jsonb)
+returns setof public.tasks
 language sql
 security invoker
 set search_path = ''
@@ -65,6 +68,10 @@ as $$
         deleted = excluded.deleted,
         updated_at = excluded.updated_at
     where public.tasks.updated_at < excluded.updated_at;
+
+  select t.*
+  from public.tasks as t
+  where t.id in (select (r ->> 'id')::uuid from jsonb_array_elements(rows) as r);
 $$;
 
 grant execute on function public.push_tasks(jsonb) to authenticated;
