@@ -145,6 +145,7 @@ export class SyncService {
       // The server returns what it now holds for every row we sent. If our
       // edit lost to a newer or equal one, that's the winner, not our copy.
       const serverRows = new Map(((data ?? []) as RemoteTask[]).map((r) => [r.id, r]));
+      let missing = 0;
 
       await db.transaction('rw', db.tasks, async () => {
         for (const sent of batch) {
@@ -152,12 +153,22 @@ export class SyncService {
           // Edited again during the push: keep it dirty for the next push.
           if (!current || current.updatedAt !== sent.updatedAt) continue;
           const server = serverRows.get(sent.id);
-          // No confirmation from the server: keep it dirty and retry.
-          if (!server) continue;
+          // No confirmation from the server: keep it dirty.
+          if (!server) {
+            missing++;
+            continue;
+          }
           // Adopt the server's version and mark the row clean.
           await this.applyRemote(server);
         }
       });
+
+      // Something is wrong on the server side (for example, a row-level
+      // security rule). Fail this sync so run() retries with backoff,
+      // instead of sending the same batch again straight away.
+      if (missing > 0) {
+        throw new Error(`push_tasks returned no row for ${missing} task(s)`);
+      }
 
       if (batch.length < PUSH_BATCH) return;
     }

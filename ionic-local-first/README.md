@@ -40,6 +40,10 @@ npm run build
 npx http-server dist/ionic-local-first/browser -p 8080
 ```
 
+## Regression tests
+
+`tests/push_reconcile_test.py` drives the production build in headless Chromium against a mocked Supabase API. It checks that a stale offline edit is replaced by the server's winning row and marked clean, and that the app backs off when `push_tasks` refuses a full batch of 200 rows. See the top of the file for how to run it.
+
 ## Android and iOS
 
 Use Node.js 24.15 or later in the 24.x line for the native builds (Capacitor 9 requires Node 24; Angular 22 supports ^24.15.0). Node 22 still works for the web build.
